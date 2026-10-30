@@ -27,7 +27,7 @@ args = ["{path:log_path}", "{string}"]
 
 now accepts `cmd /etc/passwd foo`: the contract rejects `/etc/passwd`, matching
 backtracks, and `{string}` claims the token. 0.3.0 denied that command with
-`path '/etc/passwd' not within any allowed root for contract 'allowed_path'`.
+`path '/etc/passwd' not within any allowed root for contract 'log_path'`.
 Nothing in the config has to change for the widening to happen.
 
 Anchored patterns keep the fail-closed behaviour: an inline template
@@ -35,9 +35,9 @@ Anchored patterns keep the fail-closed behaviour: an inline template
 (`{path:log_path}.txt`) that fails its contract still fails the rule.
 
 Until `args` can require a pattern to claim a token, keep `{string}` / `{any}`
-siblings out of the same positional slot as a contract-bearing pattern, and
-declare the contract-bearing pattern where it claims the token. Otherwise the
-contract is advisory and out-of-root paths are accepted.
+siblings out of the same positional slot as a contract-bearing pattern: while a
+looser sibling is present the contract is advisory in every declaration order
+and out-of-root paths are accepted.
 See [Path contracts](CONFIG.md#path-contracts).
 
 ### Generated help is served by default
