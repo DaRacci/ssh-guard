@@ -171,7 +171,12 @@ Contract types:
 
 A `path` contract validates a captured argument against one of the configured root sets during command matching.
 
-Example on a `run` rule:
+The contract only validates a token that the contract-bearing pattern actually claims.
+Patterns in `args` are tried in the order they are declared and each may claim any positional token, so a looser sibling can take the token first: in `args = ["{pattern:string}", "{path:log_path}"]` the `{string}` accepts both arguments and the path contract never runs.
+Declare the contract-bearing pattern so that it claims the token, and keep `{string}` / `{any}` siblings out of the same positional slot when the argument must stay restricted.
+Anchored patterns are stricter: an inline template or a template with a literal prefix/suffix that fails its contract fails the rule, whether or not a sibling could have claimed the token (see [the matching engine](ARCHITECTURE.md#matching-engine)).
+
+Example on a `run` rule, where every positional argument must resolve inside `/var/log/`:
 
 ```toml
 roots = ["/var/log/"]
@@ -181,10 +186,9 @@ type = "path"
 root_set = "roots"
 
 [[rules]]
-command = "grep"
-flags = ["-n", "-i"]
-args = ["{pattern:string}", "{path:log_path}"]
-action = { type = "run", binary = "/usr/bin/grep", args = ["--color=never"], timeout = "10s" }
+command = "ls"
+args = ["{path:log_path}"]
+action = { type = "run", binary = "/usr/bin/ls", args = ["--color=never"], timeout = "10s" }
 ```
 
 ```toml

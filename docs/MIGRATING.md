@@ -8,9 +8,37 @@ Config paths, rule matching, and actions are covered in [CONFIG.md](CONFIG.md).
 
 ## From 0.3
 
-Two config keys accepted up to 0.3.0 were removed in 0.4.0, and one default
-changed. The parser warns about none of them, so update existing configs after
-upgrading.
+Two config keys accepted up to 0.3.0 were removed in 0.4.0, one default
+changed, and one matching rule got looser. None of this is reported at parse
+time, so check existing configs after upgrading.
+
+### A bare contract pattern no longer rejects a mixed argument list
+
+Up to 0.3.0, a contract that rejected a token made the whole rule non-matching.
+In 0.4.0 the matcher backtracks from a rejected bare template
+(`{path:log_path}`) and lets the next pattern in `args` claim the token. The
+failure is still recorded, but the rule matches.
+
+A mixed list that declares the contract-bearing pattern first
+
+```toml
+args = ["{path:log_path}", "{string}"]
+```
+
+now accepts `cmd /etc/passwd foo`: the contract rejects `/etc/passwd`, matching
+backtracks, and `{string}` claims the token. 0.3.0 denied that command with
+`path '/etc/passwd' not within any allowed root for contract 'allowed_path'`.
+Nothing in the config has to change for the widening to happen.
+
+Anchored patterns keep the fail-closed behaviour: an inline template
+(`--depth={int}`) or a template with a literal prefix or suffix
+(`{path:log_path}.txt`) that fails its contract still fails the rule.
+
+Until `args` can require a pattern to claim a token, keep `{string}` / `{any}`
+siblings out of the same positional slot as a contract-bearing pattern, and
+declare the contract-bearing pattern where it claims the token. Otherwise the
+contract is advisory and out-of-root paths are accepted.
+See [Path contracts](CONFIG.md#path-contracts).
 
 ### Generated help is served by default
 

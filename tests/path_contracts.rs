@@ -396,13 +396,50 @@ fn test_path_contract_pattern_order_does_not_change_match() {
     );
 
     // `{string}` claims the first token when declared first, so only the match
-    // outcome is comparable across the two orders.
+    // outcome is compared across orders here; the captures the widening admits
+    // are pinned in test_path_contract_mixed_list_admits_out_of_root_token_in_both_orders.
     let string_first = path_contract_config(root.path(), r#"["{string}", "{p:allowed_path}"]"#);
     let matched = match_command(&string_first, &argv(tokens));
     assert!(
         matched.is_ok(),
         "string-first patterns should match the same tokens: {matched:?}"
     );
+}
+
+#[test]
+fn test_path_contract_mixed_list_admits_out_of_root_token_in_both_orders() {
+    let root = tempfile::tempdir().unwrap();
+    let outside = &[token("cmd"), token("/etc/passwd"), token("foo")];
+
+    // A mixed list where `{string}` can claim the token the path contract rejects.
+    // Backtracking from a bare template lets the walk accept the command in either
+    // order, capturing the out-of-root token as `arg_0`; the contract never claims
+    // it. Path-first was a denial before that backtrack landed, so this pins the
+    // accepted set this change widens: if the rejection ever sticks again, the
+    // contract behaviour changed and this test must be updated deliberately.
+    for patterns in [
+        r#"["{p:allowed_path}", "{string}"]"#,
+        r#"["{string}", "{p:allowed_path}"]"#,
+    ] {
+        let cfg = path_contract_config(root.path(), patterns);
+        let matched = match_command(&cfg, &argv(outside)).unwrap_or_else(|err| {
+            panic!("{patterns} should accept a token the contract rejects: {err:?}")
+        });
+        assert_eq!(
+            matched.captures.get("arg_0").map(String::as_str),
+            Some("/etc/passwd"),
+            "{patterns}: `{{string}}` should claim the out-of-root token"
+        );
+        assert_eq!(
+            matched.captures.get("arg_1").map(String::as_str),
+            Some("foo"),
+            "{patterns}: the remaining token should be captured positionally"
+        );
+        assert!(
+            !matched.captures.contains_key("p"),
+            "{patterns}: the path contract must not claim the out-of-root token"
+        );
+    }
 }
 
 #[test]
