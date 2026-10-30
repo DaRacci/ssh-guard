@@ -22,13 +22,14 @@ pub struct Subcommand {
     ///   - templates:         "{string}", "{int}", "{any}", "{port}", "{int|string}"
     ///   - inline templates:  "--depth={int}"
     ///
-    /// Patterns are tried in declaration order at each positional token, and one
-    /// pattern may claim several tokens, so order decides which pattern wins a
-    /// token. Bare templates are order-independent for the match outcome: a value
-    /// that fails validation is skipped and the next pattern may claim the same
-    /// token. Anchored patterns are not order-independent: an inline template or a
-    /// template with a literal prefix/suffix that fails validation fails the rule,
-    /// so moving a looser sibling ahead of it can turn a denial into a match.
+    /// - Patterns are tried in declaration order at each positional token, and one
+    ///   pattern may claim several tokens, so order decides which pattern wins a
+    ///   token.
+    /// - Bare templates are order-independent for the match outcome: a value that
+    ///   fails validation is skipped, and the next pattern may claim the same token.
+    /// - Anchored patterns are not order-independent: an inline template or a
+    ///   template with a literal prefix/suffix that fails validation fails the rule,
+    ///   so moving a looser sibling ahead of it can turn a denial into a match.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub args: Vec<String>,
 

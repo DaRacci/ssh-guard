@@ -6,18 +6,14 @@ Config paths, rule matching, and actions are covered in [CONFIG.md](CONFIG.md).
 
 ---
 
-## From 0.3
-
-Two config keys accepted up to 0.3.0 were removed in 0.4.0, one default
-changed, and one matching rule got looser. None of this is reported at parse
-time, so check existing configs after upgrading.
+## Unreleased
 
 ### A bare contract pattern no longer rejects a mixed argument list
 
 Up to 0.3.0, a contract that rejected a token made the whole rule non-matching.
-In 0.4.0 the matcher backtracks from a rejected bare template
-(`{path:log_path}`) and lets the next pattern in `args` claim the token. The
-failure is still recorded, but the rule matches.
+The matcher now backtracks from a rejected bare template (`{path:log_path}`) and
+lets the next pattern in `args` claim the token.
+The failure is still recorded, but the rule matches.
 
 A mixed list that declares the contract-bearing pattern first
 
@@ -26,7 +22,8 @@ args = ["{path:log_path}", "{string}"]
 ```
 
 now accepts `cmd /etc/passwd foo`: the contract rejects `/etc/passwd`, matching
-backtracks, and `{string}` claims the token. 0.3.0 denied that command with
+backtracks, and `{string}` claims the token.
+0.3.0 denied that command with
 `path '/etc/passwd' not within any allowed root for contract 'log_path'`.
 Nothing in the config has to change for the widening to happen.
 
@@ -37,9 +34,17 @@ no looser sibling claims the token first.
 
 Until `args` can require a pattern to claim a token, keep `{string}` / `{any}`
 siblings out of the same positional slot as a contract-bearing pattern: while a
-looser sibling is present the contract is advisory in every declaration order
-and out-of-root paths are accepted.
+looser sibling is present a bare template's contract is advisory in every
+declaration order, and out-of-root paths are accepted.
+An anchored pattern still denies the rule whenever it is tried, so only a
+looser sibling declared ahead of it can take the token.
 See [Path contracts](CONFIG.md#path-contracts).
+
+## From 0.3
+
+Two config keys accepted up to 0.3.0 were removed in 0.4.0, and one default
+changed. The parser warns about none of them, so update existing configs after
+upgrading.
 
 ### Generated help is served by default
 
