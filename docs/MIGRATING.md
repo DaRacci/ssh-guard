@@ -32,7 +32,8 @@ Nothing in the config has to change for the widening to happen.
 
 Anchored patterns keep the fail-closed behaviour: an inline template
 (`--depth={int}`) or a template with a literal prefix or suffix
-(`{path:log_path}.txt`) that fails its contract still fails the rule.
+(`{path:log_path}.txt`) that fails its contract still fails the rule, provided
+no looser sibling claims the token first.
 
 Until `args` can require a pattern to claim a token, keep `{string}` / `{any}`
 siblings out of the same positional slot as a contract-bearing pattern: while a
