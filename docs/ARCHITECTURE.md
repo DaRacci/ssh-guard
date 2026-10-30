@@ -218,7 +218,7 @@ conflicts, roots append unique.
 - Arg patterns support literals, `{string}`, `{int}`, `{any}`, named captures (`{name:string}`), contract refs (`{port}`), unions (`{int|string}`), and inline flags (`--depth={int}`).
 - Captures are stored in `MatchResult.captures`; `subcommand_path` records how deep the match went.
 - Contract/template validation happens during matching.
-  An anchored pattern is fail-closed when it is the pattern tried.
+  An anchored pattern is fail-closed whenever it is tried.
   That is an inline flag (`--depth={int}`), or a template with a literal prefix
   or suffix (`{unit}.service`, `{path:log_path}.txt`).
   A value that fails its contract records the failure, sets
