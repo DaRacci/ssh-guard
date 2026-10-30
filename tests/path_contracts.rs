@@ -26,6 +26,26 @@ fn no_match_failures(err: GuardError) -> Vec<MatchFailure> {
     }
 }
 
+fn path_contract_config(root: &Path, args: &str) -> Config {
+    toml::from_str(&format!(
+        r#"
+roots = ["{}"]
+
+[contracts.allowed_path]
+type = "path"
+root_set = "roots"
+must_exist = false
+
+[[rules]]
+command = "cmd"
+action = {{ type = "noop" }}
+args = {args}
+"#,
+        toml_path(root)
+    ))
+    .unwrap()
+}
+
 #[test]
 fn test_inline_flag_in_flags_matches_inline_value() {
     let cfg: Config = toml::from_str(
@@ -348,4 +368,81 @@ args = ["{release_path}"]
 
     let result = cfg.validate_semantics();
     assert!(result.is_ok(), "expected Ok, got: {result:?}");
+}
+
+#[test]
+fn test_path_contract_pattern_order_does_not_change_match() {
+    let root = tempfile::tempdir().unwrap();
+    let valid = root.path().join("valid");
+    let valid_token = valid.to_string_lossy().to_string();
+    let tokens = &[token("cmd"), token(&valid_token), token("foo")];
+
+    let path_first = path_contract_config(root.path(), r#"["{p:allowed_path}", "{string}"]"#);
+    let matched = match_command(&path_first, &argv(tokens));
+    assert!(
+        matched.is_ok(),
+        "path-first patterns should match a token set both patterns accept: {matched:?}"
+    );
+    let matched = matched.unwrap();
+    assert_eq!(
+        matched.captures.get("p").map(String::as_str),
+        Some(valid_token.as_str()),
+        "path-first should capture the path under 'p'"
+    );
+    assert_eq!(
+        matched.captures.get("arg_0").map(String::as_str),
+        Some("foo"),
+        "path-first should capture the bare string positionally"
+    );
+
+    // `{string}` claims the first token when declared first, so only the match
+    // outcome is comparable across the two orders.
+    let string_first = path_contract_config(root.path(), r#"["{string}", "{p:allowed_path}"]"#);
+    let matched = match_command(&string_first, &argv(tokens));
+    assert!(
+        matched.is_ok(),
+        "string-first patterns should match the same tokens: {matched:?}"
+    );
+}
+
+#[test]
+fn test_path_contract_patterns_match_in_any_argument_position() {
+    let root = tempfile::tempdir().unwrap();
+    let valid = root.path().join("valid");
+    let valid_token = valid.to_string_lossy().to_string();
+
+    let cfg = path_contract_config(root.path(), r#"["{p:allowed_path}", "{string}"]"#);
+    let result = match_command(
+        &cfg,
+        &argv(&[token("cmd"), token("foo"), token(&valid_token)]),
+    );
+    assert!(
+        result.is_ok(),
+        "path pattern should match the second positional too: {result:?}"
+    );
+    let matched = result.unwrap();
+    assert_eq!(
+        matched.captures.get("p").map(String::as_str),
+        Some(valid_token.as_str())
+    );
+    assert_eq!(
+        matched.captures.get("arg_0").map(String::as_str),
+        Some("foo")
+    );
+}
+
+#[test]
+fn test_path_contract_single_pattern_still_denies_outside_root() {
+    let root = tempfile::tempdir().unwrap();
+    let cfg = path_contract_config(root.path(), r#"["{p:allowed_path}"]"#);
+
+    let failures = no_match_failures(
+        match_command(&cfg, &argv(&[token("cmd"), token("foo"), token("bar")])).unwrap_err(),
+    );
+    assert!(
+        failures
+            .iter()
+            .any(|f| f.reason.contains("not within any allowed root")),
+        "expected root escape rejection, got {failures:?}"
+    );
 }
