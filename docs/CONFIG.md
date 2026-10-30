@@ -174,7 +174,7 @@ A `path` contract validates a captured argument against one of the configured ro
 The contract only validates a token that the contract-bearing pattern actually claims.
 A bare template that fails its contract backtracks and lets the next pattern claim the token, whatever its position in `args`: in `args = ["{path:log_path}", "{string}"]` the contract rejects `/etc/passwd`, matching falls through to `{string}`, and the path contract never restricts the command.
 Declaration order alone therefore never restores enforcement: keep `{string}` / `{any}` siblings out of the same positional slot as a contract-bearing pattern when the argument must stay restricted.
-Anchored patterns are stricter: an inline template or a template with a literal prefix/suffix that fails its contract fails the rule, whether or not a sibling could have claimed the token (see [the matching engine](ARCHITECTURE.md#matching-engine)).
+Anchored patterns are stricter: an inline template or a template with a literal prefix/suffix that fails its contract fails the rule instead of letting a sibling claim the token — but only when the anchored pattern is the one tried, so a looser sibling declared earlier still takes the token first (see [the matching engine](ARCHITECTURE.md#matching-engine)).
 
 Example on a `run` rule, where every positional argument must resolve inside `/var/log/`:
 
