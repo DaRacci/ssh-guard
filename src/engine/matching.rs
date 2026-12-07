@@ -140,6 +140,15 @@ struct MatchArgs<'a, 'c> {
     argv: &'a [String],
 }
 
+/// What a failed validation does to the rest of the walk.
+#[derive(Clone, Copy)]
+enum OnInvalid {
+    /// The pattern held no literal anchor on the token, so another pattern may still claim it.
+    Backtrack,
+    /// A literal prefix, suffix, or flag anchored the token, so the denial must stick.
+    Deny,
+}
+
 /// One token about to be captured by a template.
 #[derive(Clone, Copy)]
 struct Capture<'a> {
@@ -147,6 +156,7 @@ struct Capture<'a> {
     token: &'a str,
     value: &'a str,
     template: &'a TemplateType,
+    on_invalid: OnInvalid,
 }
 
 /// The context/prefix/suffix parts of a `TemplateContext` pattern.
@@ -179,6 +189,9 @@ fn capture_and_recurse(
             capture.token,
             &reason,
         );
+        if matches!(capture.on_invalid, OnInvalid::Backtrack) {
+            return None;
+        }
         next.had_validation_error = true;
     }
     next.captures.insert(cap_name, capture.value.to_string());
@@ -314,6 +327,7 @@ fn try_inline_flag(
                 token,
                 value,
                 template,
+                on_invalid: OnInvalid::Deny,
             },
             pos + 1,
             state,
@@ -332,6 +346,7 @@ fn try_inline_flag(
                 token,
                 value: &args.argv[pos + 1],
                 template,
+                on_invalid: OnInvalid::Deny,
             },
             pos + 2,
             state,
@@ -361,6 +376,7 @@ fn try_template(
             token,
             value: token,
             template,
+            on_invalid: OnInvalid::Backtrack,
         },
         pos + 1,
         state,
@@ -386,6 +402,7 @@ fn try_template_context(
                 token,
                 value,
                 template: parts.template,
+                on_invalid: OnInvalid::Deny,
             },
             pos + 1,
             state,
@@ -406,6 +423,7 @@ fn try_template_context(
                 token,
                 value: &args.argv[pos + 1],
                 template: parts.template,
+                on_invalid: OnInvalid::Deny,
             },
             pos + 2,
             state,

@@ -217,7 +217,13 @@ conflicts, roots append unique.
 
 - Arg patterns support literals, `{string}`, `{int}`, `{any}`, named captures (`{name:string}`), contract refs (`{port}`), unions (`{int|string}`), and inline flags (`--depth={int}`).
 - Captures are stored in `MatchResult.captures`; `subcommand_path` records how deep the match went.
-- Contract/template validation happens during matching (fail-closed): a value that fails its contract makes the rule non-matching.
+- Contract/template validation happens during matching.
+  An anchored pattern is fail-closed whenever it is tried.
+  That is an inline flag, or a template with a literal prefix or suffix.
+  A value that fails its contract records the failure, sets `had_validation_error`, and leaves the rule non-matching.
+  A bare template is backtracked so a sibling pattern can still claim the token.
+  A bare contract is therefore advisory whenever a looser sibling accepts the same token.
+  See [Path contracts](CONFIG.md#path-contracts).
 - Matching is pure and deterministic: no I/O, no side effects.
 
 ## Executing actions
