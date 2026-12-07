@@ -11,8 +11,7 @@ Config paths, rule matching, and actions are covered in [CONFIG.md](CONFIG.md).
 ### A bare contract pattern no longer rejects a mixed argument list
 
 Up to 0.4.0, a contract that rejected a token made the whole rule non-matching.
-The matcher now backtracks from a rejected bare template (`{path:log_path}`) and
-lets the next pattern in `args` claim the token.
+The matcher now backtracks from a rejected bare template and lets the next pattern in `args` claim the token.
 The failure is still recorded, but the rule matches.
 
 A mixed list that declares the contract-bearing pattern first
@@ -21,16 +20,12 @@ A mixed list that declares the contract-bearing pattern first
 args = ["{path:log_path}", "{string}"]
 ```
 
-now accepts `cmd /etc/passwd foo`: the contract rejects `/etc/passwd`, matching
-backtracks, and `{string}` claims the token.
-0.4.0 denied that command with
-`path '/etc/passwd' not within any allowed root for contract 'log_path'`.
+now accepts `cmd /etc/passwd foo`: the contract rejects `/etc/passwd`, matching backtracks, and `{string}` claims the token.
+0.4.0 denied that command with `path '/etc/passwd' not within any allowed root for contract 'log_path'`.
 Nothing in the config has to change for the widening to happen.
 
-Anchored patterns keep the fail-closed behaviour: an inline template
-(`--depth={int}`) or a template with a literal prefix or suffix
-(`{path:log_path}.txt`) that fails its contract still fails the rule, provided
-no looser sibling claims the token first.
+An inline template or a template with a literal prefix or suffix that fails its contract still fails the rule,
+provided no looser sibling claims the token first.
 
 Until `args` can require a pattern to claim a token, keep `{string}` / `{any}`
 siblings out of the same positional slot as a contract-bearing pattern: while a
