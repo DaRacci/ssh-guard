@@ -12,7 +12,7 @@ Read-only web/log diagnostics allowed:
   stat <path>
   cat <path>
   tail [-n <lines>] <path>
-  grep [-n] <pattern> <path>
+  grep [-n] -e <pattern> <path>
   releases <path>
   journalctl -u nginx [-n <lines>]
 """
@@ -83,14 +83,18 @@ lines_capture = "lines"
 default_lines = 200
 root_set = "roots"
 
-# `grep` is a `run` action, but its path argument is still validated at match time
+# `grep` is a `run` action, and its path argument is validated at match time
 # through the `log_path` contract before `/usr/bin/grep` is allowed to run.
+# The pattern travels through `-e`, so the path is the only positional argument
+# the contract can claim. A bare `{string}` sibling would claim the path token
+# first and the contract would never be consulted (see Path contracts in
+# docs/CONFIG.md).
 [[rules]]
 command = "grep"
 implicit_symlinks = true
 arg_style = "gnu_long"
-flags = ["-n", "-i", "-F"]
-args = ["{pattern:string}", "{path:log_path}"]
+flags = ["-n", "-i", "-F", "-e={pattern:string}", "--regexp={pattern:string}"]
+args = ["{path:log_path}"]
 
 [rules.action]
 type = "run"
@@ -137,7 +141,7 @@ roots = ["/srv/app/releases", "/srv/app/current/config"]
 help_text = """
 Read-only web/log diagnostics for deploy user:
   ls|stat|cat|tail under nginx/app paths
-  grep [-n] <pattern> <path>
+  grep [-n] -e <pattern> <path>
   releases <path>
   journalctl -u nginx [-n <lines>]
 """
