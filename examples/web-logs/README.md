@@ -18,7 +18,7 @@ This one focuses on file actions and root-bounded access:
 - path contracts that validate user path args against selected root sets before action dispatch
 - the `grep` pattern travels through `-e`, so the path stays the only positional argument a
   path contract can claim; a bare `{string}` sibling would take the path token first and
-  the contract would never be consulted (see Path contracts in docs/CONFIG.md)
+  the contract would never be consulted (see [Path contracts](../../docs/CONFIG.md#path-contracts))
 - named path captures required by current validator
 - `lines_capture` for bounded tails
 - default `roots` set plus a named `app` root set via `[root_sets]`
