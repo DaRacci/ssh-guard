@@ -45,7 +45,7 @@ let
     withProfile
     {
       services.ssh-guard.auditLog = {
-        user = "root";
+        user = "sshd";
         group = "adm";
         mode = "0660";
         appendOnly = false;
@@ -97,7 +97,7 @@ let
     (check (
       !lib.elem "ssh-guard" optOutConfig.users.users.testuser.extraGroups
     ) "manageAuditLog = false must not add users to the ssh-guard group")
-    (check (lib.elem "f ${auditLogPath} 0660 root adm -" customRules) "auditLog options must override user, group, and mode")
+    (check (lib.elem "f ${auditLogPath} 0660 sshd adm -" customRules) "auditLog options must override user, group, and mode")
     (check (
       !lib.any (rule: lib.hasInfix auditLogPath rule && lib.hasPrefix "h " rule) customRules
     ) "appendOnly = false must not emit an h rule for the audit log path")
