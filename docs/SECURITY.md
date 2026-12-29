@@ -43,21 +43,36 @@ sudo chmod 0644 /etc/ssh_guard/config.toml
 
 The audit log is the record of who ran what.
 If a user can freely edit it, they can erase their tracks.
-The guard runs as the SSH user, so the log must be writable by any user but it should be append-only writable and not readable.
+The guard runs as the SSH user and opens the log with `append(true)`, so the log must be writable by the guarded users, must not be readable by them, and must be append-only.
+
+On NixOS the module provisions the log this way by default.
+It creates a system group named `ssh-guard`, adds every profile user that exists in `users.users` to that group, and creates the audit log with mode `0620`, owner `root`, group `ssh-guard`, and the append-only attribute `+a`.
+Profile-bound users can append to the log but cannot read or truncate it, and local accounts outside the configured profiles cannot write to it.
+When no profiles are configured the group is created empty, leaving only `root` able to write to the log.
+
+Set `services.ssh-guard.manageAuditLog = false` when another unit owns the path, for example a FIFO consumer.
+Use `services.ssh-guard.auditLog` to override the owner, group, mode, or append-only setting for a consumer that uses its own relay.
+
+For a manual setup, create a dedicated writer group, restrict the log to it, and mark it append-only:
 
 ```sh
+sudo groupadd --system ssh-guard
+sudo usermod -aG ssh-guard <user> # repeat for each guarded user
 sudo touch /var/log/ssh-guard-audit.log
-sudo chown root:root /var/log/ssh-guard-audit.log
-sudo chmod 0222 /var/log/ssh-guard-audit.log   # make it world writable
-sudo chattr +a /var/log/ssh-guard-audit.log    # set append-only attribute
+sudo chown root:ssh-guard /var/log/ssh-guard-audit.log
+sudo chmod 0620 /var/log/ssh-guard-audit.log
+sudo chattr +a /var/log/ssh-guard-audit.log
 ```
 
-> **Why `0222`:** the guard opens the log with `append(true)` and only ever appends, so all users need write access but not read access.
-> `0222` grants write to everyone with no read bits, keeping the log unreadable by the audited users.
-> `root` can always read it regardless of the permission bits.
+> **Upgrading an existing log:** `systemd-tmpfiles` cannot change the owner or mode of an append-only file.
+> If the log already exists as `0222 root:root` with `+a` (created by an older release or the older manual setup), run `sudo chattr -a /var/log/ssh-guard-audit.log` before the first switch so the module can apply `0620 root:ssh-guard`.
+>
+> **Why `0620`:** the owner (`root`) has read and write access, the `ssh-guard` group can write but not read, keeping the log unreadable by the audited users, and other local accounts have no access.
+> `root` can always read the log regardless of the permission bits.
 >
 > **Why `+a`:** the append-only attribute protects integrity.
 > Existing entries can't be modified, truncated, or deleted, and the file can't be renamed or removed.
+> The attribute depends on filesystem support; set `services.ssh-guard.auditLog.appendOnly = false` where it cannot be applied and protect the log by other means.
 
 ## Generated help can disclose policy
 

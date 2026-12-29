@@ -67,6 +67,7 @@ Import module:
 | Behaviour | Detail |
 | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Config file** | Single `/etc/ssh_guard/config.toml` generated from `settings` with embedded `[profiles.<name>]` sections. |
+| **Audit log** | Creates the path in `settings.global.audit_log` as `root:ssh-guard` mode `0620`, adds every profile user that exists in `users.users` to the system group `ssh-guard`, and applies the append-only attribute with `systemd-tmpfiles`. |
 | **SSH forced commands** | Each profile appends a `Match User` / `ForceCommand` block to `services.openssh.extraConfig` pointing `ssh-guard run --config /etc/ssh_guard/config.toml`. |
 | **User deduplication** | Assertion fails if an SSH user appears in more than one profile. |
 | **Missing users** | Warning if a profile references a user not defined in `users.users`. |
@@ -78,6 +79,11 @@ Import module:
 | ---------------------------------------- | --------------------- | ---------------------------------------------------- |
 | `services.ssh-guard.enable` | `bool` | Enable the ssh-guard module. |
 | `services.ssh-guard.package` | `package` | ssh-guard package for ForceCommand. |
+| `services.ssh-guard.manageAuditLog` | `bool` | Create the audit log and manage its owner, group, mode, and append-only attribute. Set to `false` when another unit owns the path, such as a FIFO. |
+| `services.ssh-guard.auditLog.user` | `string` | Owner of the audit log. Defaults to `root`. |
+| `services.ssh-guard.auditLog.group` | `string` | Group that may append to the audit log. With the default `ssh-guard`, the module creates the group and adds every profile user that exists in `users.users` to it. Any other group must already exist and its membership is not managed. |
+| `services.ssh-guard.auditLog.mode` | `string` | Permission bits for the audit log. Defaults to `0620`. |
+| `services.ssh-guard.auditLog.appendOnly` | `bool` | Apply the append-only attribute (`+a`) to the audit log. Disable this on filesystems that do not support the attribute. |
 | `services.ssh-guard.settings` | TOML attrset | Base config written to `/etc/ssh_guard/config.toml`. |
 | `services.ssh-guard.profiles` | attrset of submodules | Named profiles. |
 | `profiles.<name>.users` | `list of string` | SSH usernames matched by this profile. Must exist in `users.users`. |
