@@ -31,7 +31,7 @@ It checks that:
 - a user that already carries `ssh-guard` in `extraGroups` is not listed twice
 - with no profiles configured the rules are still generated and the group is created empty
 - with `manageAuditLog = false` no tmpfiles rule, group, or group membership is generated
-- a custom `auditLog` owner, group, mode, and append-only setting replaces the defaults, and a group other than `ssh-guard` is neither created nor given members
+- a custom `auditLog` owner, group, mode, and append-only setting replaces the defaults, the `ssh-guard` group is not created, and `testuser` is not added to it
 - an undeclared profile user still triggers the missing-user warning without creating a `users.users` entry or failing an assertion
 
 The check is defined on Linux systems only.
