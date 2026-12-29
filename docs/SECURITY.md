@@ -65,7 +65,7 @@ sudo chattr +a /var/log/ssh-guard-audit.log
 ```
 
 > **Upgrading an existing log:** `systemd-tmpfiles` cannot change the owner or mode of an append-only file.
-> If the log already exists as `0222 root:root` with `+a` (created by an older release or the older manual setup), run `sudo chattr -a /var/log/ssh-guard-audit.log` before the first switch so the module can apply `0620 root:ssh-guard`.
+> If the log already exists as `0222 root:root` with `+a` from an earlier manual setup, run `sudo chattr -a /var/log/ssh-guard-audit.log` before the first switch so the module can apply `0620 root:ssh-guard`.
 >
 > **Why `0620`:** the owner (`root`) has read and write access, the `ssh-guard` group can write but not read, keeping the log unreadable by the audited users, and other local accounts have no access.
 > `root` can always read the log regardless of the permission bits.
