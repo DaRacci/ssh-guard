@@ -99,7 +99,12 @@
           };
 
           packages.ssh-guard-vm = import ./nix/tests/ssh-guard-vm.nix { inherit self pkgs; };
-          checks.ssh-guard-vm = config.packages.ssh-guard-vm;
+          checks = {
+            inherit (config.packages) ssh-guard-vm;
+          }
+          // pkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
+            ssh-guard-module-eval = import ./nix/tests/ssh-guard-module-eval.nix { inherit self pkgs; };
+          };
         };
     };
 }

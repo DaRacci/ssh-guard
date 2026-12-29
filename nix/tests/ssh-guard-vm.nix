@@ -73,6 +73,11 @@ testers.runNixOSTest {
         openssh.authorizedKeys.keyFiles = [ "${clientKey}/id_ed25519.pub" ];
       };
 
+      users.users.outsider = {
+        isNormalUser = true;
+        home = "/home/outsider";
+      };
+
       environment.etc."ssh-guard-test/id_ed25519".source = "${clientKey}/id_ed25519";
     };
 
@@ -124,5 +129,48 @@ testers.runNixOSTest {
       audit_wc = server.succeed("wc -l /var/log/ssh-guard-audit.log")
       line_count = int(audit_wc.strip().split()[0])
       assert line_count >= 13, f"audit log too small: {line_count} lines (expected >= 13)"
+
+    with subtest("generated tmpfiles rules are valid"):
+      out = server.succeed(
+        "systemd-tmpfiles --create --prefix=/var/log/ssh-guard-audit.log 2>&1"
+      )
+      assert "Set file attribute requires argument" not in out, out
+      assert "Cannot set file attributes" not in out, out
+
+    with subtest("audit log is root:ssh-guard 0620 and append-only"):
+      perms = server.succeed("stat -c '%a %U %G' /var/log/ssh-guard-audit.log").strip()
+      assert perms == "620 root ssh-guard", f"unexpected audit log permissions: {perms}"
+      attrs = server.succeed(
+        "${pkgs.e2fsprogs}/bin/lsattr /var/log/ssh-guard-audit.log"
+      ).split()[0]
+      assert "a" in attrs, f"audit log is not append-only: {attrs}"
+
+    with subtest("profile user cannot read or truncate the audit log"):
+      rc, out = server.execute(
+        "su -s /bin/sh testuser -c 'cat /var/log/ssh-guard-audit.log'"
+      )
+      assert rc != 0, f"profile user could read the audit log: {out}"
+      rc, out = server.execute(
+        "su -s /bin/sh testuser -c 'truncate -s 0 /var/log/ssh-guard-audit.log'"
+      )
+      assert rc != 0, f"profile user could truncate the audit log: {out}"
+
+    with subtest("profile user's guarded run is still recorded"):
+      out = server.succeed(f"ssh {opts} testuser@localhost 'echo recorded_after_checks'")
+      assert "recorded_after_checks" in out, f"expected echo output, got: {out}"
+      audit_text = server.succeed("cat /var/log/ssh-guard-audit.log")
+      assert "recorded_after_checks" in audit_text, (
+        "guarded run after ownership checks was not recorded"
+      )
+
+    with subtest("account outside profiles cannot write the audit log"):
+      rc, out = server.execute(
+        "su -s /bin/sh outsider -c 'echo forged >> /var/log/ssh-guard-audit.log'"
+      )
+      assert rc != 0, f"outside account could append to the audit log: {out}"
+      rc, out = server.execute(
+        "su -s /bin/sh outsider -c 'truncate -s 0 /var/log/ssh-guard-audit.log'"
+      )
+      assert rc != 0, f"outside account could truncate the audit log: {out}"
   '';
 }

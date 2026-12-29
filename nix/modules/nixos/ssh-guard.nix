@@ -24,6 +24,8 @@ let
     concatStringsSep
     escapeShellArg
     optionalAttrs
+    optional
+    optionals
     filter
     literalExpression
     ;
@@ -32,16 +34,42 @@ let
   tomlFormat = pkgs.formats.toml { };
 
   auditLog = cfg.settings.global.audit_log or "/var/log/ssh-guard-audit.log";
+  defaultAuditLogGroup = "ssh-guard";
+  manageDerivedGroup = cfg.manageAuditLog && cfg.auditLog.group == defaultAuditLogGroup;
   defaultPackage =
     if self != null then self.packages.${pkgs.stdenv.hostPlatform.system}.default or null else null;
   profileEffectiveUsers = mapAttrs' (pName: p: nameValuePair pName p.users) cfg.profiles;
   allUsernames = lib.concatLists (attrValues profileEffectiveUsers);
 
+  # Detect declared profile users by account type so undefined names stay a warning.
+  # Mirrors nixpkgs's effective-system-user rule (`uid < 1000` without `isNormalUser`
+  # is a valid system account).
+  declaredUser =
+    u:
+    let
+      user = config.users.users.${u} or null;
+    in
+    user != null
+    && (
+      (user.isNormalUser or false)
+      || (user.isSystemUser or false)
+      || ((user.uid or null) != null && user.uid < 1000 && !(user.isNormalUser or false))
+    );
+
   # OpenSSH invokes ForceCommand via the user's login shell with `-c`, so the shell must be able to run commands.
   # A nologin/false shell would make the guard itself fail to start.
   isNologinShell = s: lib.hasSuffix "/nologin" s || lib.hasSuffix "/false" s;
 
-  missingUsers = filter (u: !(config.users.users ? "${u}")) allUsernames;
+  missingUsers = filter (u: !(declaredUser u)) allUsernames;
+  declaredUsernames = filter declaredUser allUsernames;
+
+  # `users.groups.<name>.members` accepts usernames directly, so an undeclared
+  # profile user never gets a synthetic `users.users.<u>` entry (which would trip
+  # nixpkgs' isSystemUser/isNormalUser and group-unset assertions). Membership is
+  # skipped for declared users that already carry the group in `extraGroups`.
+  derivedGroupMembers = filter (
+    u: !(lib.elem cfg.auditLog.group (config.users.users.${u}.extraGroups or [ ]))
+  ) declaredUsernames;
   nologinShellUsers = filter (
     u: config.users.users ? "${u}" && isNologinShell config.users.users.${u}.shell
   ) allUsernames;
@@ -95,6 +123,57 @@ in
         if self != null then "self.packages.\${pkgs.stdenv.hostPlatform.system}.default" else "null";
       description = "ssh-guard package to use for ForceCommand.";
       example = literalExpression "pkgs.ssh-guard";
+    };
+
+    manageAuditLog = mkOption {
+      type = types.bool;
+      default = true;
+      description = ''
+        Create the audit log path and manage its ownership, mode, and
+        append-only attribute with {command}`systemd-tmpfiles`.
+
+        Set to `false` when another unit owns the path, for example a FIFO.
+        No tmpfiles rules, group, or group memberships are generated when
+        disabled.
+      '';
+    };
+
+    auditLog = {
+      user = mkOption {
+        type = types.str;
+        default = "root";
+        description = "User that owns the audit log.";
+      };
+
+      group = mkOption {
+        type = types.str;
+        default = defaultAuditLogGroup;
+        description = ''
+          Group that may append to the audit log.
+
+          With the default `ssh-guard`, the module creates the group and adds
+          every profile user that is declared in {option}`users.users` to it.
+          Any other value is used as-is: the group must already exist and its
+          membership is not managed.
+        '';
+      };
+
+      mode = mkOption {
+        type = types.str;
+        default = "0620";
+        description = "Permission bits for the audit log, in {command}`systemd-tmpfiles` mode syntax.";
+      };
+
+      appendOnly = mkOption {
+        type = types.bool;
+        default = true;
+        description = ''
+          Apply the append-only file attribute (`+a`) to the audit log with a
+          {command}`systemd-tmpfiles` `h` rule.
+
+          Disable this on filesystems that do not support the attribute.
+        '';
+      };
     };
 
     settings = mkOption {
@@ -242,10 +321,18 @@ in
     environment.etc."ssh_guard/config.toml".source =
       tomlFormat.generate "ssh-guard-config.toml" finalConfig;
 
-    systemd.tmpfiles.rules = [
-      "f ${auditLog} 0222 root root -"
-      "h ${auditLog} - - - -"
-    ];
+    users.groups = optionalAttrs manageDerivedGroup {
+      ${cfg.auditLog.group} = {
+        members = derivedGroupMembers;
+      };
+    };
+
+    systemd.tmpfiles.rules = optionals cfg.manageAuditLog (
+      [
+        "f ${auditLog} ${cfg.auditLog.mode} ${cfg.auditLog.user} ${cfg.auditLog.group} -"
+      ]
+      ++ optional cfg.auditLog.appendOnly "h ${auditLog} - - - - +a"
+    );
 
     services.openssh = mkIf (profilesWithUsers != { }) {
       extraConfig = mkAfter (
